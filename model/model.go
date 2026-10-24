@@ -278,7 +278,7 @@ func SortBieter(bieter []Bieter, sortList []string) []Bieter {
 			})
 		case "name":
 			comparators = append(comparators, func(a, b Bieter) int {
-				return strings.Compare(a.Name(), b.Name())
+				return strings.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name()))
 			})
 		case "anteil":
 			comparators = append(comparators, func(a, b Bieter) int {

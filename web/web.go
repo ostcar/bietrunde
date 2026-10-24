@@ -8,7 +8,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"hash/crc32"
 	"io/fs"
 	"log"
 	"maps"
@@ -96,9 +95,9 @@ func (s *server) registerHandlers() {
 	router.Handle("/sse", handleError(s.handleSSE))
 
 	router.Handle("/admin", handleError(s.adminPage(s.handleAdmin)))
-	router.Handle("/admin/new", handleError(s.adminPage(s.handleAdminNew)))
-	router.Handle("/admin/edit/{id:[0-9]+}", handleError(s.adminPage(s.handleAdminEdit)))
-	router.Handle("/admin/delete/{id:[0-9]+}", handleError(s.adminPage(s.handleAdminDelete)))
+	router.Handle("/admin/new", handleError(s.adminPage(s.handleAdminNewBenutzer)))
+	router.Handle("/admin/edit/{id:[0-9]+}", handleError(s.adminPage(s.handleAdminEditBenutzer)))
+	router.Handle("/admin/delete/{id:[0-9]+}", handleError(s.adminPage(s.handleAdminDeleteUser)))
 	router.Handle("/admin/anwesend/{id:[0-9]+}", handleError(s.adminPage(s.handleAdminAnwesend)))
 	router.Handle("/admin/abwesend/{id:[0-9]+}", handleError(s.adminPage(s.handleAdminAbwesend)))
 	router.Handle("/admin/can_self_edit/{id:[0-9]+}", handleError(s.adminPage(s.handleAdminSetCanSelfEdit)))
@@ -500,27 +499,7 @@ func (s server) handleAdmin(w http.ResponseWriter, r *http.Request) error {
 
 	bieter := adminBieterList(m)
 
-	sort := getSort(r)
-
-	if r.Header.Get("Datastar-Request") == "true" {
-		eTag := bieterETagValue(bieter, sort)
-		w.Header().Add("ETag", eTag)
-
-		if r.Header.Get("If-None-Match") == eTag {
-			w.WriteHeader(http.StatusNotModified)
-			return nil
-		}
-
-		return template.AdminUserTable(bieter, sort).Render(r.Context(), w)
-	}
-	return template.Admin(m.State, bieter, sort).Render(r.Context(), w)
-}
-
-func bieterETagValue(bieter []model.Bieter, sort string) string {
-	h := crc32.NewIEEE()
-	fmt.Fprint(h, bieter)
-	fmt.Fprint(h, sort)
-	return fmt.Sprintf("%x", h.Sum(nil))
+	return template.Admin(m.State, bieter, getSort(r)).Render(r.Context(), w)
 }
 
 func adminBieterList(m model.Model) []model.Bieter {
@@ -529,20 +508,12 @@ func adminBieterList(m model.Model) []model.Bieter {
 		bieter = append(bieter, v)
 	}
 	slices.SortFunc(bieter, func(a, b model.Bieter) int {
-		if c := cmp.Compare(a.Nachname, b.Nachname); c != 0 {
-			return c
-		}
-
-		if c := cmp.Compare(a.Vorname, b.Vorname); c != 0 {
-			return c
-		}
-
 		return cmp.Compare(a.ID, b.ID)
 	})
 	return bieter
 }
 
-func (s server) handleAdminNew(w http.ResponseWriter, r *http.Request) error {
+func (s server) handleAdminNewBenutzer(w http.ResponseWriter, r *http.Request) error {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Hier wird nur geupdated", http.StatusMethodNotAllowed)
 		return nil
@@ -560,10 +531,6 @@ func (s server) handleAdminNew(w http.ResponseWriter, r *http.Request) error {
 
 	sse := datastar.NewSSE(w, r)
 
-	if err := sse.PatchElementTempl(template.AdminUserTable(adminBieterList(m), getSort(r))); err != nil {
-		return fmt.Errorf("render admin user table: %w", err)
-	}
-
 	if err := sse.PatchElementTempl(template.AdminBieterEdit(bieter, bieter.InvalidFields())); err != nil {
 		return fmt.Errorf("render admin user table: %w", err)
 	}
@@ -575,7 +542,7 @@ func (s server) handleAdminNew(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (s server) handleAdminEdit(w http.ResponseWriter, r *http.Request) error {
+func (s server) handleAdminEditBenutzer(w http.ResponseWriter, r *http.Request) error {
 	bietID, _ := strconv.Atoi(mux.Vars(r)["id"])
 
 	switch r.Method {
@@ -633,7 +600,7 @@ func (s server) handleAdminEdit(w http.ResponseWriter, r *http.Request) error {
 	}
 }
 
-func (s server) handleAdminDelete(w http.ResponseWriter, r *http.Request) error {
+func (s server) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request) error {
 	if r.Method != http.MethodDelete {
 		http.Error(w, "Hier wird nur gelöscht", http.StatusMethodNotAllowed)
 		return nil
@@ -644,7 +611,7 @@ func (s server) handleAdminDelete(w http.ResponseWriter, r *http.Request) error 
 
 	bietID, _ := strconv.Atoi(mux.Vars(r)["id"])
 	if err := write(m.BieterDelete(bietID)); err != nil {
-		return err
+		return fmt.Errorf("write bieter delete event: %w", err)
 	}
 
 	bieter := adminBieterList(m)
@@ -662,7 +629,7 @@ func (s server) handleAdminAnwesend(w http.ResponseWriter, r *http.Request) erro
 
 	bietID, _ := strconv.Atoi(mux.Vars(r)["id"])
 	if err := write(m.BieterSetAnwesend(bietID, true)); err != nil {
-		return err
+		return fmt.Errorf("write bieter anwesend event: %w", err)
 	}
 
 	bieter := adminBieterList(m)
@@ -680,7 +647,7 @@ func (s server) handleAdminSetCanSelfEdit(w http.ResponseWriter, r *http.Request
 
 	bietID, _ := strconv.Atoi(mux.Vars(r)["id"])
 	if err := write(m.BieterSetCanSelfEdit(bietID, true)); err != nil {
-		return err
+		return fmt.Errorf("write bieter can self edit event: %w", err)
 	}
 
 	bieter := adminBieterList(m)
@@ -698,7 +665,7 @@ func (s server) handleAdminSetCanNotSelfEdit(w http.ResponseWriter, r *http.Requ
 
 	bietID, _ := strconv.Atoi(mux.Vars(r)["id"])
 	if err := write(m.BieterSetCanSelfEdit(bietID, false)); err != nil {
-		return err
+		return fmt.Errorf("write bieter can self edit event: %w", err)
 	}
 
 	bieter := adminBieterList(m)
@@ -716,7 +683,7 @@ func (s server) handleAdminAbwesend(w http.ResponseWriter, r *http.Request) erro
 
 	bietID, _ := strconv.Atoi(mux.Vars(r)["id"])
 	if err := write(m.BieterSetAnwesend(bietID, false)); err != nil {
-		return err
+		return fmt.Errorf("write set anwesend event: %w", err)
 	}
 
 	bieter := adminBieterList(m)
@@ -733,7 +700,7 @@ func (s server) handleAdminResetGebot(w http.ResponseWriter, r *http.Request) er
 	defer done()
 
 	if err := write(m.ResetGebot()); err != nil {
-		return err
+		return fmt.Errorf("write reset gebot event: %w", err)
 	}
 
 	bieter := adminBieterList(m)
@@ -798,7 +765,6 @@ func (s server) handleAdminZIP(w http.ResponseWriter, _ *http.Request) error {
 }
 
 func (s server) handleVerteilstellen(w http.ResponseWriter, r *http.Request) error {
-
 	m, done := s.model.ForReading()
 	defer done()
 
@@ -894,7 +860,7 @@ Für die Abbuchung meines Beitrages erteile ich ein SEPA-Lastschriftmandat.
 Ist eine Abbuchung nicht möglich, so geht die Rückbuchungsgebühr zu meinen Lasten.
 `
 
-var mailConfigmationTmpl = MustParse("mailConfirmation", mailConfirmationTmplText)
+var mailConfigmationTmpl = mustParse("mailConfirmation", mailConfirmationTmplText)
 
 const mailConfirmationTmplText = `Hallo {{ .Name }},
 
@@ -922,26 +888,26 @@ Der Vorstand
 func (s server) handleAdminSSE(w http.ResponseWriter, r *http.Request) error {
 	sse := datastar.NewSSE(w, r)
 
-	if ok := s.sendAdminButtons(sse, r); !ok {
+	if ok := s.sendAdminElements(sse, r); !ok {
 		return nil
 	}
 
 	for events := range s.model.Listen(r.Context()) {
 		_ = events
-		if !s.sendAdminButtons(sse, r) {
+		if !s.sendAdminElements(sse, r) {
 			break
 		}
-
 	}
 	return nil
 }
 
-func (s server) sendAdminButtons(sse *datastar.ServerSentEventGenerator, r *http.Request) bool {
+func (s server) sendAdminElements(sse *datastar.ServerSentEventGenerator, r *http.Request) bool {
 	m, done := s.model.ForReading()
 	state := m.State
+	bieterlist := adminBieterList(m)
 	done()
 
-	if err := sse.PatchElementTempl(template.AdminUserTable(adminBieterList(m), getSort(r))); err != nil {
+	if err := sse.PatchElementTempl(template.AdminUserTable(bieterlist, getSort(r))); err != nil {
 		return false
 	}
 
@@ -966,11 +932,10 @@ func handleError(handler func(w http.ResponseWriter, r *http.Request) error) htt
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := handler(w, r); err != nil {
 			log.Printf("Error: %v", err)
-			if err := template.AdminError("Ups, etwas hat nicht geklappt. Bitte veresuche es erneut!").Render(r.Context(), w); err == nil {
+			if err := template.AdminError("Ups, etwas hat nicht geklappt. Bitte veresuche es erneut!").Render(r.Context(), w); err != nil {
+				http.Error(w, "Ups, something went wrong", 500)
 				return
 			}
-
-			http.Error(w, "Ups, something went wrong", 500)
 		}
 	}
 }
@@ -1002,16 +967,15 @@ func loggingMiddleware(next http.Handler) http.Handler {
 }
 
 func userError(err error) string {
-	var errValidation sticky.ValidationError
-	if errors.As(err, &errValidation) {
+	if errValidation, ok := errors.AsType[sticky.ValidationError](err); ok {
 		return errValidation.String()
 	}
 
 	return "Unbekannter Fehler"
 }
 
-func MustParse(name string, text string) *tt.Template {
-	result, err := tt.New("mailConfirmation").Parse(mailConfirmationTmplText)
+func mustParse(name string, text string) *tt.Template {
+	result, err := tt.New(name).Parse(text)
 	if err != nil {
 		panic(fmt.Errorf("Parsing template: %v", err))
 	}
