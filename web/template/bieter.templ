@@ -10,7 +10,7 @@ templ Bieter(state model.ServiceState, bieter model.Bieter, err string, invalidF
 		<h1 class="title is-4">Hallo { bieter.Name() }</h1>
 		<p class="block">Deine Bietnummer ist <strong>{ strconv.Itoa(bieter.ID) }</strong>. Merke sie dir gut. Du brauchst sie für die nächste Anmeldung.</p>
 		@ContractAccept(bieter)
-		<div class="block" hx-ext="sse" sse-connect="/sse" sse-swap="message">
+		<div class="block" data-init="@get('/sse', { retry: 'always', retryMaxCount: 100 })">
 			@GebotShow(state,bieter, err)
 		</div>
 		<dl class="block">
@@ -72,7 +72,7 @@ func classes(class ...string) string {
 }
 
 templ GebotShow(state model.ServiceState, bieter model.Bieter, err string) {
-	<div class="box">
+	<div id="gebot-show" class="box">
 	switch state {
 		case model.StateRegistration:
 			if len(bieter.InvalidFields()) > 0 {

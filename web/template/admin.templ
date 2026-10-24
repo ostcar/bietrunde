@@ -10,7 +10,7 @@ templ Admin(state model.ServiceState, bieter []model.Bieter, sort string) {
 	@layout("Admin", true) {
 		<h1 class="title is-3">Admin</h1>
 		@AdminUserTable(bieter, sort)
-		<div hx-ext="sse" sse-connect="/admin/sse" sse-swap="message">
+		<div data-init="@get('/admin/sse', { retry: 'always', retryMaxCount: 100 })">
 			@AdminButtons(state)
 		</div>
 		@AdminModalEmpty()

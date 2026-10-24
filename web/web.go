@@ -381,7 +381,7 @@ func (s server) handleSSE(w http.ResponseWriter, r *http.Request) error {
 
 	u, err := user.FromRequest(r, []byte(s.cfg.Secret))
 	if err != nil {
-		return err
+		return fmt.Errorf("get user from request: %w", err)
 	}
 
 	if u.IsAnonymous() {
@@ -393,16 +393,21 @@ func (s server) handleSSE(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	s.model.Listen(r.Context())(func(events []string) bool {
+	for events := range s.model.Listen(r.Context()) {
+		// TODO: If a user uses more then one tab, then set-state is not enough.
 		if slices.Contains(events, "set-state") {
-			return s.sendGebotShow(r.Context(), w, u.BieterID)
+			if !s.sendGebotShow(r.Context(), w, u.BieterID) {
+				break
+			}
 		}
-		return true
-	})
+	}
+
 	return nil
 }
 
 func (s server) sendGebotShow(ctx context.Context, w http.ResponseWriter, bietID int) bool {
+	// TODO: It would be much faster, if one routine woud handle all
+	// connections, instead reading the db for each user at a time.
 	m, done := s.model.ForReading()
 	defer done()
 	state := m.State
@@ -411,7 +416,10 @@ func (s server) sendGebotShow(ctx context.Context, w http.ResponseWriter, bietID
 		return false
 	}
 
-	w.Write([]byte("data: "))
+	w.Write([]byte("event: datastar-patch-elements\n"))
+	// Go Templ parses the template in one line. It does not include \n. So one
+	// `data: ` is enough.
+	w.Write([]byte("data: elements "))
 	if err := template.GebotShow(state, bieter, "").Render(ctx, w); err != nil {
 		return false
 	}
@@ -549,16 +557,16 @@ func (s server) handleAdminNew(w http.ResponseWriter, r *http.Request) error {
 
 	bieterID, event := m.BieterCreate()
 	if err := write(event); err != nil {
-		return err
+		return fmt.Errorf("write event: %w", err)
 	}
 
 	bieter := m.Bieter[bieterID]
 	if err := template.AdminUserTable(adminBieterList(m), getSort(r)).Render(r.Context(), w); err != nil {
-		return err
+		return fmt.Errorf("render admin user table: %w", err)
 	}
 
 	if err := template.AdminBieterEdit(bieter, bieter.InvalidFields()).Render(r.Context(), w); err != nil {
-		return err
+		return fmt.Errorf("render admin bieter edit: %w", err)
 	}
 
 	return nil
@@ -898,12 +906,13 @@ func (s server) handleAdminSSE(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	s.model.Listen(r.Context())(func(events []string) bool {
+	for events := range s.model.Listen(r.Context()) {
 		if slices.Contains(events, "set-state") {
-			return s.sendAdminButtons(r.Context(), w)
+			if !s.sendAdminButtons(r.Context(), w) {
+				break
+			}
 		}
-		return true
-	})
+	}
 	return nil
 }
 
@@ -912,7 +921,10 @@ func (s server) sendAdminButtons(ctx context.Context, w http.ResponseWriter) boo
 	state := m.State
 	done()
 
-	w.Write([]byte("data: "))
+	w.Write([]byte("event: datastar-patch-elements\n"))
+	// Go Templ parses the template in one line. It does not include \n. So one
+	// `data: ` is enough.
+	w.Write([]byte("data: elements "))
 	if err := template.AdminButtons(state).Render(ctx, w); err != nil {
 		return false
 	}

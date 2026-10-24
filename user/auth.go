@@ -1,6 +1,7 @@
 package user
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -25,6 +26,9 @@ type User struct {
 func FromRequest(r *http.Request, secret []byte) (User, error) {
 	cookie, err := r.Cookie(authCookieName)
 	if err != nil {
+		if errors.Is(err, http.ErrNoCookie) {
+			return User{}, nil
+		}
 		return User{}, fmt.Errorf("reading cookie: %w", err)
 	}
 

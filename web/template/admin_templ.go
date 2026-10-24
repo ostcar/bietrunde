@@ -51,7 +51,7 @@ func Admin(state model.ServiceState, bieter []model.Bieter, sort string) templ.C
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(" <div hx-ext=\"sse\" sse-connect=\"/admin/sse\" sse-swap=\"message\">")
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(" <div data-init=\"@get(&#39;/admin/sse&#39;, { retry: &#39;always&#39;, retryMaxCount: 100 })\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -485,7 +485,7 @@ func AdminUserTable(bieter []model.Bieter, sort string) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if bieter.CanSelfEdit {
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString("<button title=\"Can sich selbst Bearbeiten\" class=\"button is-warning is-small\" hx-post=\"")
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString("<button title=\"Kann sich selbst Bearbeiten\" class=\"button is-warning is-small\" hx-post=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -507,7 +507,7 @@ func AdminUserTable(bieter []model.Bieter, sort string) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString("<button title=\"Can sich selbst Bearbeiten\" class=\"button is-warning is-small\" hx-post=\"")
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString("<button title=\"Kann sich selbst Bearbeiten\" class=\"button is-warning is-small\" hx-post=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
