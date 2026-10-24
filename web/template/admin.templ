@@ -8,12 +8,16 @@ import (
 
 templ Admin(state model.ServiceState, bieter []model.Bieter, sort string) {
 	@layout("Admin", true) {
-		<h1 class="title is-3">Admin</h1>
-		@AdminUserTable(bieter, sort)
-		<div data-init="@get('/admin/sse', { retry: 'always', retryMaxCount: 100 })">
-			@AdminButtons(state)
+		<div id="admin-root" data-signals:showModal="false">
+			<h1 class="title is-3">Admin</h1>
+			@AdminUserTable(bieter, sort)
+
+			<div data-init="@get('/admin/sse', { retry: 'always', retryMaxCount: 100 })">
+				@AdminButtons(state)
+			</div>
+
+			@AdminModalEmpty()
 		</div>
-		@AdminModalEmpty()
 	}
 }
 
@@ -21,9 +25,7 @@ templ AdminButtons(state model.ServiceState) {
 	<div id="admin-buttons" class="box">
 		<div
  			class="button is-primary"
- 			hx-post="/admin/new"
- 			hx-target="#admin-user-table"
- 			hx-swap="outerHTML"
+    		data-on:click="@post('/admin/new')"
 		>
 			Bieter Hinzufügen
 		</div>
@@ -31,9 +33,8 @@ templ AdminButtons(state model.ServiceState) {
 			<select
  				name="state"
  				class="button is-info"
- 				hx-post="/admin/state"
- 				hx-swap="outerHTML"
- 				hx-target="#admin-buttons"
+     			data-bind:state
+ 				data-on:change="@post('/admin/state')"
 			>
 				for _, st := range model.States() {
 					<option selected?={ state == st } value={ st.ToAttr() }>{ st.String() }</option>
@@ -43,9 +44,7 @@ templ AdminButtons(state model.ServiceState) {
 		if state == model.StateValidation {
 			<div
  				class="button is-danger"
- 				hx-delete="/admin/reset-gebot"
- 				hx-target="#admin-user-table"
- 				hx-swap="outerHTML"
+     			data-on:click="@delete('/admin/reset-gebot')"
 			>
 				Neue Bietrunde
 			</div>
@@ -58,73 +57,51 @@ templ AdminButtons(state model.ServiceState) {
 				Export
 			</a>
 			<div id="email-button-container">
-				<a
-					class="button is-warning"
-	                href="/admin/send_confirmation"
-	                hx-confirm="Massen E-Mails wirklich senden?"
-	                hx-post={"/admin/send_confirmation"}
-					hx-target="#email-button-container"
-	                hx-swap="innerHTML"
-					hx-disabled-elt="this"
+			    <button
+			        type="button"
+			        class="button is-warning"
+			        data-on:click="confirm('Massen E-Mails wirklich senden?') && @post('/admin/send_confirmation')"
 			    >
-	                Sende Bestätigungs-E-Mails
-					<span class="htmx-indicator">
-				        <span class="loader"></span>
-				    </span>
-			    </a>
+			        Sende Bestätigungs-E-Mails
+			    </button>
 			</div>
 		}
 	</div>
 }
 
 templ AdminUserTable(bieter []model.Bieter, sort string) {
-	<div id="admin-user-table" hx-get="/admin" hx-trigger="every 2s" hx-headers={ fmt.Sprintf(`{"X-Sort": "%s"}`, sort) }>
+	<div id="admin-user-table">
 		<table class="table box" style="overflow-x: auto">
 			<thead>
 				<tr>
 					<th
 						title="Anwesend"
-						hx-get="/admin"
-						hx-headers={ fmt.Sprintf(`{"X-Sort": "%s"}`, model.SortAdd(sort, "anwesend")) }
-						hx-target="#admin-user-table"
-						hx-swap="outerHTML"
+						data-on:click={ fmt.Sprintf("$sort = '%s'; @get('/admin')", model.SortAdd(sort, "anwesend")) }
 						style="cursor: pointer;"
 					>
 						🐤
 					</th>
 					<th>Bietnummer</th>
 					<th
-						hx-get="/admin"
-						hx-headers={ fmt.Sprintf(`{"X-Sort": "%s"}`, model.SortAdd(sort, "name")) }
-						hx-target="#admin-user-table"
-						hx-swap="outerHTML"
+						data-on:click={ fmt.Sprintf("$sort = '%s'; @get('/admin')", model.SortAdd(sort, "name")) }
 						style="cursor: pointer;"
 					>
 						Name
 					</th>
 					<th
-						hx-get="/admin"
-						hx-headers={ fmt.Sprintf(`{"X-Sort": "%s"}`, model.SortAdd(sort, "anteil")) }
-						hx-target="#admin-user-table"
-						hx-swap="outerHTML"
+						data-on:click={ fmt.Sprintf("$sort = '%s'; @get('/admin')", model.SortAdd(sort, "anteil")) }
 						style="cursor: pointer;"
 					>
 						Anteil
 					</th>
 					<th
-						hx-get="/admin"
-						hx-headers={ fmt.Sprintf(`{"X-Sort": "%s"}`, model.SortAdd(sort, "verteilstelle")) }
-						hx-target="#admin-user-table"
-						hx-swap="outerHTML"
+						data-on:click={ fmt.Sprintf("$sort = '%s'; @get('/admin')", model.SortAdd(sort, "verteilstelle")) }
 						style="cursor: pointer;"
 					>
 						Verteilstelle
 					</th>
 					<th
-						hx-get="/admin"
-						hx-headers={ fmt.Sprintf(`{"X-Sort": "%s"}`, model.SortAdd(sort, "gebot")) }
-						hx-target="#admin-user-table"
-						hx-swap="outerHTML"
+						data-on:click={ fmt.Sprintf("$sort = '%s'; @get('/admin')", model.SortAdd(sort, "gebot")) }
 						style="cursor: pointer;"
 					>
 						Gebot
@@ -152,21 +129,17 @@ templ AdminUserTable(bieter []model.Bieter, sort string) {
 						<td>
 							if bieter.Anwesend {
 								<button
- 									title="Anwesend"
- 									class="button is-success is-small"
- 									hx-post={ "/admin/abwesend/"+ strconv.Itoa(bieter.ID) }
- 									hx-target="#admin-user-table"
- 									hx-swap="outerHTML"
-								>
-									🐣
+								    title="Anwesend"
+								    class="button is-success is-small"
+								    data-on:click={ fmt.Sprintf("@post('/admin/abwesend/%d')", bieter.ID) }
+																>
+								    🐣
 								</button>
 							} else {
 								<button
  									title="Abwesend"
  									class="button is-danger is-small"
- 									hx-post={ "/admin/anwesend/"+ strconv.Itoa(bieter.ID) }
- 									hx-target="#admin-user-table"
- 									hx-swap="outerHTML"
+          							data-on:click={ fmt.Sprintf("@post('/admin/anwesend/%d')", bieter.ID) }
 								>
 									🥚
 								</button>
@@ -192,32 +165,24 @@ templ AdminUserTable(bieter []model.Bieter, sort string) {
 								<button
  									title="Kann sich selbst Bearbeiten"
  									class="button is-warning is-small"
- 									hx-post={ "/admin/can_not_self_edit/"+strconv.Itoa(bieter.ID) }
- 									hx-target="#admin-user-table"
- 									hx-swap="outerHTML"
+          							data-on:click={ fmt.Sprintf("@post('/admin/can_not_self_edit/%d')", bieter.ID) }
 								>🔓</button>
 							} else {
 								<button
  									title="Kann sich selbst Bearbeiten"
  									class="button is-warning is-small"
- 									hx-post={ "/admin/can_self_edit/"+strconv.Itoa(bieter.ID) }
- 									hx-target="#admin-user-table"
- 									hx-swap="outerHTML"
+          							data-on:click={ fmt.Sprintf("@post('/admin/can_self_edit/%d')", bieter.ID) }
 								>🔒</button>
 							}
 							<button
  								title="Bearbeiten"
  								class="button is-warning is-small"
- 								hx-get={ "/admin/edit/"+ strconv.Itoa(bieter.ID) }
- 								hx-swap="none"
+         						data-on:click={ fmt.Sprintf("@get('/admin/edit/%d')", bieter.ID) }
 							>✎</button>
 							<button
- 								title="Bieter Löschen"
- 								class="button is-danger is-small"
- 								hx-delete={ "/admin/delete/"+ strconv.Itoa(bieter.ID) }
- 								hx-confirm={ bieter.Name() + " wirklich löschen?" }
- 								hx-target="#admin-user-table"
- 								hx-swap="outerHTML"
+							    title="Bieter Löschen"
+							    class="button is-danger is-small"
+							    data-on:click={ fmt.Sprintf("confirm('%s wirklich löschen?') && @delete('/admin/delete/%d')", bieter.Name(), bieter.ID) }
 							>🗑</button>
 						</td>
 					</tr>
@@ -275,43 +240,39 @@ templ AdminBieterEdit(bieter model.Bieter, fieldErrors map[string]string) {
 }
 
 templ AdminError(msg string) {
-	@adminModalMessage("Fehler", true) {
+	@adminModalMessage("Fehler") {
 		{ msg }
 	}
 }
 
 templ AdminModalEmpty() {
-	@adminModalMessage("Hinweis", false) {
+	@adminModalMessage("Hinweis") {
 	}
 }
 
-templ adminModalInner(title string, ) {
+templ adminModalInner(title string) {
 	<header class="modal-card-head">
 		<p id="modal-title" class="modal-card-title">{ title }</p>
-		<button type="button" class="delete" aria-label="close" onclick={ adminModalClose() }></button>
+		<button type="button" class="delete" aria-label="close" data-on:click="$showModal = false"></button>
 	</header>
 	<section class="modal-card-body">
 		{ children... }
 	</section>
 }
 
-templ adminModalOuter(active bool) {
+templ adminModalOuter() {
 	<div
- 		id="admin-modal"
- 		hx-swap-oob="true"
- 		if active {
-			class="modal is-active"
-		} else {
-			class="modal"
-		}
+		id="admin-modal"
+		class="modal"
+		data-class="{ 'is-active': $showModal }"
 	>
-		<div class="modal-background"></div>
+		<div class="modal-background" data-on:click="$showModal = false"></div>
 		{ children... }
 	</div>
 }
 
-templ adminModalMessage(title string, show bool) {
-	@adminModalOuter(show) {
+templ adminModalMessage(title string) {
+	@adminModalOuter() {
 		<div class="modal-card">
 			@adminModalInner(title) {
 				<div id="modal-msg">
@@ -322,7 +283,7 @@ templ adminModalMessage(title string, show bool) {
 				<button
  					class="button"
  					type="button"
- 					onclick={ adminModalClose() }
+ 					data-on:click="$showModal = false"
 				>
 					Ok
 				</button>
@@ -332,13 +293,8 @@ templ adminModalMessage(title string, show bool) {
 }
 
 templ adminModalForm(title string, submitURL string) {
-	@adminModalOuter(true) {
-		<form
- 			hx-post={ submitURL }
- 			hx-target="#admin-user-table"
- 			hx-swap="outerHTML"
-		>
-			<div class="modal-card">
+	@adminModalOuter() {
+		<form data-on:submit={ fmt.Sprintf("@post('%s', { contentType: 'form' })", submitURL) }>			<div class="modal-card">
 				@adminModalInner(title) {
 					{ children... }
 				}
@@ -347,7 +303,7 @@ templ adminModalForm(title string, submitURL string) {
 					<button
  						class="button"
  						type="button"
- 						onclick={ adminModalClose() }
+ 						data-on:click="$showModal = false"
 					>
 						Abbrechen
 					</button>
@@ -355,10 +311,6 @@ templ adminModalForm(title string, submitURL string) {
 			</div>
 		</form>
 	}
-}
-
-script adminModalClose() {
-	document.getElementById('admin-modal').classList.remove('is-active');
 }
 
 templ AdminLogin(err string) {

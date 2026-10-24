@@ -26,6 +26,7 @@ import (
 	"github.com/ostcar/bietrunde/user"
 	"github.com/ostcar/bietrunde/web/template"
 	"github.com/ostcar/sticky"
+	"github.com/starfederation/datastar-go/datastar"
 	"golang.org/x/exp/slog"
 )
 
@@ -455,12 +456,6 @@ func (s server) adminPage(next func(w http.ResponseWriter, r *http.Request) erro
 			return next(w, r)
 		}
 
-		if r.Header.Get("HX-Request") == "true" {
-			w.Header().Add("HX-Refresh", "true")
-			w.WriteHeader(403)
-			return nil
-		}
-
 		switch r.Method {
 		case http.MethodGet:
 			return template.AdminLogin("").Render(r.Context(), w)
@@ -490,11 +485,13 @@ func (s server) adminPage(next func(w http.ResponseWriter, r *http.Request) erro
 }
 
 func getSort(r *http.Request) string {
-	sort := r.Header.Get("X-Sort")
-	if sort == "" {
-		sort = r.URL.Query().Get("sort")
+	var input struct {
+		Sort string `json:"sort"`
 	}
-	return sort
+	if err := datastar.ReadSignals(r, &input); err != nil {
+		return ""
+	}
+	return input.Sort
 }
 
 func (s server) handleAdmin(w http.ResponseWriter, r *http.Request) error {
@@ -505,10 +502,9 @@ func (s server) handleAdmin(w http.ResponseWriter, r *http.Request) error {
 
 	sort := getSort(r)
 
-	if r.Header.Get("HX-Request") == "true" {
+	if r.Header.Get("Datastar-Request") == "true" {
 		eTag := bieterETagValue(bieter, sort)
 		w.Header().Add("ETag", eTag)
-		w.Header().Add("Vary", "HX-Request, X-Sort")
 
 		if r.Header.Get("If-None-Match") == eTag {
 			w.WriteHeader(http.StatusNotModified)
@@ -561,12 +557,19 @@ func (s server) handleAdminNew(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	bieter := m.Bieter[bieterID]
-	if err := template.AdminUserTable(adminBieterList(m), getSort(r)).Render(r.Context(), w); err != nil {
+
+	sse := datastar.NewSSE(w, r)
+
+	if err := sse.PatchElementTempl(template.AdminUserTable(adminBieterList(m), getSort(r))); err != nil {
 		return fmt.Errorf("render admin user table: %w", err)
 	}
 
-	if err := template.AdminBieterEdit(bieter, bieter.InvalidFields()).Render(r.Context(), w); err != nil {
-		return fmt.Errorf("render admin bieter edit: %w", err)
+	if err := sse.PatchElementTempl(template.AdminBieterEdit(bieter, bieter.InvalidFields())); err != nil {
+		return fmt.Errorf("render admin user table: %w", err)
+	}
+
+	if err := sse.PatchSignals([]byte(`{"showModal": true}`)); err != nil {
+		return fmt.Errorf("patch signal: %w", err)
 	}
 
 	return nil
@@ -585,7 +588,16 @@ func (s server) handleAdminEdit(w http.ResponseWriter, r *http.Request) error {
 			return fmt.Errorf("Admin get: edit an non existing bieter")
 		}
 
-		return template.AdminBieterEdit(bieter, bieter.InvalidFields()).Render(r.Context(), w)
+		sse := datastar.NewSSE(w, r)
+		if err := sse.PatchElementTempl(template.AdminBieterEdit(bieter, bieter.InvalidFields())); err != nil {
+			return fmt.Errorf("render modal")
+		}
+
+		if err := sse.PatchSignals([]byte(`{"showModal": true}`)); err != nil {
+			return fmt.Errorf("patch signal: %w", err)
+		}
+
+		return nil
 
 	case http.MethodPost:
 		m, write, done := s.model.ForWriting()
@@ -604,11 +616,16 @@ func (s server) handleAdminEdit(w http.ResponseWriter, r *http.Request) error {
 			return fmt.Errorf("admin post: write bieter update event: %w", err)
 		}
 
-		if err := template.AdminModalEmpty().Render(r.Context(), w); err != nil {
-			return err
+		sse := datastar.NewSSE(w, r)
+		if err := sse.PatchElementTempl(template.AdminUserTable(adminBieterList(m), getSort(r))); err != nil {
+			return fmt.Errorf("render modal")
 		}
 
-		return template.AdminUserTable(adminBieterList(m), getSort(r)).Render(r.Context(), w)
+		if err := sse.PatchSignals([]byte(`{"showModal": false}`)); err != nil {
+			return fmt.Errorf("patch signal: %w", err)
+		}
+
+		return nil
 
 	default:
 		http.Error(w, "Fehler", http.StatusMethodNotAllowed)
@@ -732,12 +749,16 @@ func (s server) handleAdminState(w http.ResponseWriter, r *http.Request) error {
 	m, write, done := s.model.ForWriting()
 	defer done()
 
-	if err := r.ParseForm(); err != nil {
-		return err
+	var input struct {
+		State string `json:"state"`
 	}
-	state := model.StateFromAttr(r.Form.Get("state"))
+	if err := datastar.ReadSignals(r, &input); err != nil {
+		return fmt.Errorf("read signals: %w", err)
+	}
+
+	state := model.StateFromAttr(input.State)
 	if err := write(m.SetState(state)); err != nil {
-		return err
+		return fmt.Errorf("write new state: %w", err)
 	}
 
 	return template.AdminButtons(state).Render(r.Context(), w)
@@ -899,37 +920,35 @@ Der Vorstand
 `
 
 func (s server) handleAdminSSE(w http.ResponseWriter, r *http.Request) error {
-	w.Header().Add("Content-Type", "text/event-stream")
-	w.Header().Add("Content-Disposition", "inline")
+	sse := datastar.NewSSE(w, r)
 
-	if ok := s.sendAdminButtons(r.Context(), w); !ok {
+	if ok := s.sendAdminButtons(sse, r); !ok {
 		return nil
 	}
 
 	for events := range s.model.Listen(r.Context()) {
-		if slices.Contains(events, "set-state") {
-			if !s.sendAdminButtons(r.Context(), w) {
-				break
-			}
+		_ = events
+		if !s.sendAdminButtons(sse, r) {
+			break
 		}
+
 	}
 	return nil
 }
 
-func (s server) sendAdminButtons(ctx context.Context, w http.ResponseWriter) bool {
+func (s server) sendAdminButtons(sse *datastar.ServerSentEventGenerator, r *http.Request) bool {
 	m, done := s.model.ForReading()
 	state := m.State
 	done()
 
-	w.Write([]byte("event: datastar-patch-elements\n"))
-	// Go Templ parses the template in one line. It does not include \n. So one
-	// `data: ` is enough.
-	w.Write([]byte("data: elements "))
-	if err := template.AdminButtons(state).Render(ctx, w); err != nil {
+	if err := sse.PatchElementTempl(template.AdminUserTable(adminBieterList(m), getSort(r))); err != nil {
 		return false
 	}
-	w.Write([]byte("\n\n"))
-	w.(http.Flusher).Flush()
+
+	if err := sse.PatchElementTempl(template.AdminButtons(state)); err != nil {
+		return false
+	}
+
 	return true
 }
 
@@ -947,12 +966,8 @@ func handleError(handler func(w http.ResponseWriter, r *http.Request) error) htt
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := handler(w, r); err != nil {
 			log.Printf("Error: %v", err)
-			if r.Header.Get("HX-Request") != "" {
-				w.Header().Add("HX-Reswap", "none")
-				if err := template.AdminError("Ups, etwas hat nicht geklappt. Bitte veresuche es erneut!").Render(r.Context(), w); err == nil {
-					// exit if error == nil
-					return
-				}
+			if err := template.AdminError("Ups, etwas hat nicht geklappt. Bitte veresuche es erneut!").Render(r.Context(), w); err == nil {
+				return
 			}
 
 			http.Error(w, "Ups, something went wrong", 500)
