@@ -376,9 +376,6 @@ func addHTMLParagraphes(text string) string {
 }
 
 func (s server) handleSSE(w http.ResponseWriter, r *http.Request) error {
-	w.Header().Add("Content-Type", "text/event-stream")
-	w.Header().Add("Content-Disposition", "inline")
-
 	u, err := user.FromRequest(r, []byte(s.cfg.Secret))
 	if err != nil {
 		return fmt.Errorf("get user from request: %w", err)
@@ -389,14 +386,16 @@ func (s server) handleSSE(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	if ok := s.sendGebotShow(r.Context(), w, u.BieterID); !ok {
+	sse := datastar.NewSSE(w, r)
+
+	if ok := s.sendGebotShow(sse, u.BieterID); !ok {
 		return nil
 	}
 
 	for events := range s.model.Listen(r.Context()) {
 		// TODO: If a user uses more then one tab, then set-state is not enough.
 		if slices.Contains(events, "set-state") {
-			if !s.sendGebotShow(r.Context(), w, u.BieterID) {
+			if !s.sendGebotShow(sse, u.BieterID) {
 				break
 			}
 		}
@@ -405,26 +404,22 @@ func (s server) handleSSE(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (s server) sendGebotShow(ctx context.Context, w http.ResponseWriter, bietID int) bool {
+func (s server) sendGebotShow(sse *datastar.ServerSentEventGenerator, bietID int) bool {
 	// TODO: It would be much faster, if one routine woud handle all
 	// connections, instead reading the db for each user at a time.
 	m, done := s.model.ForReading()
-	defer done()
 	state := m.State
-	bieter, ok := m.Bieter[bietID]
-	if !ok {
+	bieter, bieterExists := m.Bieter[bietID]
+	done()
+
+	if !bieterExists {
 		return false
 	}
 
-	w.Write([]byte("event: datastar-patch-elements\n"))
-	// Go Templ parses the template in one line. It does not include \n. So one
-	// `data: ` is enough.
-	w.Write([]byte("data: elements "))
-	if err := template.GebotShow(state, bieter, "").Render(ctx, w); err != nil {
+	if err := sse.PatchElementTempl(template.GebotShow(state, bieter, "")); err != nil {
 		return false
 	}
-	w.Write([]byte("\n\n"))
-	w.(http.Flusher).Flush()
+
 	return true
 }
 
