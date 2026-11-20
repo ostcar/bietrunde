@@ -53,7 +53,7 @@ func (e eventBieterCreate) Validate(model Model) error {
 }
 
 func (e eventBieterCreate) Execute(model Model, time time.Time) Model {
-	model.Bieter[e.ID] = Bieter{ID: e.ID}
+	model.Bieter[e.ID] = Bieter{ID: e.ID, Anmeldedatum: time}
 	return model
 }
 
@@ -76,7 +76,12 @@ func (e eventBieterUpdate) Validate(model Model) error {
 }
 
 func (e eventBieterUpdate) Execute(model Model, time time.Time) Model {
-	model.Bieter[e.ID] = e.Bieter
+	b := e.Bieter
+	if o, ok := model.Bieter[e.ID]; ok {
+		b.Anmeldedatum = o.Anmeldedatum
+	}
+	model.Bieter[e.ID] = b
+
 	return model
 }
 

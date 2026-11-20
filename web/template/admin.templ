@@ -110,6 +110,12 @@ templ AdminUserTable(bieter []model.Bieter, sort string) {
 					>
 						Gebot
 					</th>
+					<th
+						data-on:click={ fmt.Sprintf("$sort = '%s'; @get('/admin/sse', { retry: 'always', retryMaxCount: 100 })", model.SortAdd(sort, "anmeletag")) }
+						style="cursor: pointer;"
+					>
+						Angemeldet
+					</th>
 					<th></th>
 				</tr>
 			</thead>
@@ -162,6 +168,13 @@ templ AdminUserTable(bieter []model.Bieter, sort string) {
 								-
 							} else {
 								Ja
+							}
+						</td>
+						<td>
+							if !bieter.Anmeldedatum.IsZero(){
+							 	{ bieter.Anmeldetag() }
+							} else {
+								-
 							}
 						</td>
 						<td style="min-width:110px">

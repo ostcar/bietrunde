@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jbub/banking/iban"
 )
@@ -87,6 +88,7 @@ type Bieter struct {
 	Anwesend         bool          `json:"anwesend"`
 	CanSelfEdit      bool          `json:"can_edit"`
 	ContractAccepted bool          `json:"contract_accepted"`
+	Anmeldedatum     time.Time     `json:"-"`
 }
 
 // Name returns the full name.
@@ -175,6 +177,10 @@ func formatIBAN(iban string) string {
 
 func (b Bieter) IBANTrimed() string {
 	return strings.ReplaceAll(b.IBAN, " ", "")
+}
+
+func (b Bieter) Anmeldetag() string {
+	return b.Anmeldedatum.Format("02.01.")
 }
 
 // Model of the service.
@@ -301,6 +307,10 @@ func SortBieter(bieter []Bieter, sortList []string) []Bieter {
 					return 1
 				}
 				return -1
+			})
+		case "anmeletag":
+			comparators = append(comparators, func(a, b Bieter) int {
+				return b.Anmeldedatum.Compare(a.Anmeldedatum)
 			})
 		}
 	}
