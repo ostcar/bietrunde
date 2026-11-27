@@ -48,7 +48,6 @@ ul.verteilstellenliste > li:last-child {
         margin: 0;
     }
 
-    /* WICHTIG: Kein display:flex auf den Containern, damit Seitenumbrüche greifen */
     .verteilstellen-seite-wrapper,
     .verteilstelle-block {
         display: block !important;
@@ -58,7 +57,6 @@ ul.verteilstellenliste > li:last-child {
         margin: 0 !important;
     }
 
-    /* Jede Verteilstelle auf neuer Seite – außer der allerersten */
     .verteilstelle-block {
         break-after: page;
         page-break-after: always;
@@ -88,7 +86,6 @@ ul.verteilstellenliste > li:last-child {
         border-left: 0.75pt solid #8bbf73;
     }
 
-    /* Tabellenkopf wiederholt sich automatisch, falls eine Verteilstelle über 2 Seiten geht */
     table.abnehmer-tabelle thead {
         display: table-header-group;
     }
