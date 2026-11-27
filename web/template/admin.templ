@@ -419,23 +419,50 @@ func countVerteilstelle(bieter []model.Bieter, verteilstelle model.Verteilstelle
 
 templ Verteilstellen(ordered map[model.Verteilstelle][]model.Bieter) {
 	@layout("Admin", true) {
-		<h1  class="title is-1">Verteilstellen</h1>
-		for verteilstelle, bieterList := range ordered {
-			<div class="box">
-				<h2 class="title is-2">
-					{ fmt.Sprintf("%s (%d)", verteilstelle.String(), len(bieterList)) }
-				</h2>
-				<ul id="verteilstellenliste">
-					for _, bieter := range bieterList {
-						<li>
-							{ bieter.Name() }
-							if bieter.Teilpartner != "" {
-								/<br />{ bieter.Teilpartner}
+		<div class="verteilstellen-seite-wrapper">
+			<h1 class="title is-1 print-header">Verteilstellen</h1>
+
+			for verteilstelle, bieterList := range ordered {
+				<section class="box verteilstelle-block">
+					<h2 class="title is-2 verteilstelle-titel">
+						{ verteilstelle.String() }
+					</h2>
+
+					<table class="abnehmer-tabelle">
+						<thead>
+							<tr>
+								<th class="col-nr"></th>
+								<th class="col-name">Gemüseabnehmer/in</th>
+								<th class="col-check"></th>
+								<th class="col-check"></th>
+								<th class="col-check"></th>
+								<th class="col-check"></th>
+								<th class="col-check"></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, bieter := range bieterList {
+								<tr>
+									<td class="col-nr"></td>
+									<td class="col-name">
+										<div class="name-inhalt">
+											{ bieter.Name() }
+											if bieter.Teilpartner != "" {
+												<span> / </span><br />{ bieter.Teilpartner }
+											}
+										</div>
+									</td>
+									<td class="col-check"></td>
+									<td class="col-check"></td>
+									<td class="col-check"></td>
+									<td class="col-check"></td>
+									<td class="col-check"></td>
+								</tr>
 							}
-						</li>
-					}
-				</ul>
-			</div>
-		}
+						</tbody>
+					</table>
+				</section>
+			}
+		</div>
 	}
 }

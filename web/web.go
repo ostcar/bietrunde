@@ -766,13 +766,16 @@ func (s server) handleVerteilstellen(w http.ResponseWriter, r *http.Request) err
 	ordered := make(map[model.Verteilstelle][]model.Bieter)
 	for _, bieter := range m.Bieter {
 		v := bieter.Verteilstelle
-		// if _, ok := ordered[v]; !ok {
-		// 	ordered[v] = make([]model.Bieter, 0)
-		// }
 		if bieter.Name() == "" {
 			continue
 		}
 		ordered[v] = append(ordered[v], bieter)
+	}
+
+	for _, bieter := range ordered {
+		slices.SortFunc(bieter, func(a, b model.Bieter) int {
+			return cmp.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name()))
+		})
 	}
 
 	return template.Verteilstellen(ordered).Render(r.Context(), w)

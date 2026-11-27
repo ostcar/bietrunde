@@ -6,17 +6,151 @@ table tr:nth-child(2n) {
     padding-bottom: 0.5em;
 }
 
-ul#verteilstellenliste {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+ul.verteilstellenliste {
+    list-style: none;
+    padding: 0;
+    margin: 0;
 }
 
-ul#verteilstellenliste > li {
-  padding: 6px 0;
-  border-bottom: 1px solid #d0d5dd;
+ul.verteilstellenliste > li {
+    padding: 6px 0;
+    border-bottom: 1px solid #d0d5dd;
 }
 
-ul#verteilstellenliste > li:last-child {
-  border-bottom: none;
+ul.verteilstellenliste > li:last-child {
+    border-bottom: none;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm;
+    }
+
+    * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    nav,
+    button,
+    .no-print,
+    .print-header {
+        display: none !important;
+    }
+
+    body {
+        background: #fff !important;
+        color: #111;
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 11pt;
+        line-height: 1.25;
+        margin: 0;
+    }
+
+    /* WICHTIG: Kein display:flex auf den Containern, damit Seitenumbrüche greifen */
+    .verteilstellen-seite-wrapper,
+    .verteilstelle-block {
+        display: block !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    /* Jede Verteilstelle auf neuer Seite – außer der allerersten */
+    .verteilstelle-block {
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .verteilstelle-block:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .verteilstelle-titel {
+        font-size: 15pt;
+        font-weight: 700;
+        margin: 0 0 8pt 0;
+        color: #111;
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+
+    table.abnehmer-tabelle {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        table-layout: fixed;
+        counter-reset: zeile-nr;
+        border-top: 0.75pt solid #8bbf73;
+        border-left: 0.75pt solid #8bbf73;
+    }
+
+    /* Tabellenkopf wiederholt sich automatisch, falls eine Verteilstelle über 2 Seiten geht */
+    table.abnehmer-tabelle thead {
+        display: table-header-group;
+    }
+
+    table.abnehmer-tabelle th,
+    table.abnehmer-tabelle td {
+        border-right: 0.75pt solid #8bbf73;
+        border-bottom: 0.75pt solid #8bbf73;
+        box-sizing: border-box;
+    }
+
+    table.abnehmer-tabelle th {
+        background-color: #6aa84f;
+        color: #fff;
+        font-weight: 700;
+        text-align: left;
+        padding: 6pt 7pt;
+        height: 28pt;
+        vertical-align: middle;
+    }
+
+    table.abnehmer-tabelle tbody tr {
+        height: 34pt;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        counter-increment: zeile-nr;
+    }
+
+    table.abnehmer-tabelle tbody tr:nth-child(odd) td {
+        background-color: #e6f0dc;
+    }
+
+    table.abnehmer-tabelle tbody tr:nth-child(even) td {
+        background-color: #ffffff;
+    }
+
+    table.abnehmer-tabelle td {
+        padding: 4pt 7pt;
+        vertical-align: middle;
+        overflow: hidden;
+    }
+
+    .col-nr {
+        width: 28pt;
+        font-weight: 700;
+        text-align: center !important;
+    }
+
+    td.col-nr::before {
+        content: counter(zeile-nr);
+    }
+
+    .col-name {
+        width: auto;
+    }
+
+    .col-check {
+        width: 56pt;
+    }
+
+    .name-inhalt {
+        line-height: 1.15;
+        font-size: 10pt;
+    }
 }
