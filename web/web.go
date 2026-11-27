@@ -763,17 +763,16 @@ func (s server) handleVerteilstellen(w http.ResponseWriter, r *http.Request) err
 	m, done := s.model.ForReading()
 	defer done()
 
-	ordered := make(map[model.Verteilstelle][]string)
+	ordered := make(map[model.Verteilstelle][]model.Bieter)
 	for _, bieter := range m.Bieter {
 		v := bieter.Verteilstelle
-		if _, ok := ordered[v]; !ok {
-			ordered[v] = make([]string, 0)
-		}
-		name := bieter.Name()
-		if name == "" {
+		// if _, ok := ordered[v]; !ok {
+		// 	ordered[v] = make([]model.Bieter, 0)
+		// }
+		if bieter.Name() == "" {
 			continue
 		}
-		ordered[v] = append(ordered[v], name)
+		ordered[v] = append(ordered[v], bieter)
 	}
 
 	return template.Verteilstellen(ordered).Render(r.Context(), w)

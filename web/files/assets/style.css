@@ -5,3 +5,18 @@ table tr:nth-child(2n) {
 #contract p {
     padding-bottom: 0.5em;
 }
+
+ul#verteilstellenliste {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+ul#verteilstellenliste > li {
+  padding: 6px 0;
+  border-bottom: 1px solid #d0d5dd;
+}
+
+ul#verteilstellenliste > li:last-child {
+  border-bottom: none;
+}
